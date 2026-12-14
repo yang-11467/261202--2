@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>重力量測實驗記錄 | Scintrex CG-6 Autograv™ 水平校準與地殼重力視界</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Geophysical Crust & Mountain Palette */
+      --abyss-deep: #061322;
+      --ocean-dark: #0b223b;
+      --ocean-mid: #133c63;
+      --ocean-light: #226699;
+      --crust-oceanic: #1f2937;
+      --crust-continental: #5c4d42;
+      --granite-warm: #8a7665;
+      --mountain-stone: #a99886;
+      --ridge-snow: #e8e4dc;
+      --contour-gold: #e0b46a;
+      --mantle-ember: #8c371d;
+
+      /* Glass & Surface */
+      --panel-bg: rgba(9, 23, 39, 0.78);
+      --panel-bg-strong: rgba(8, 20, 35, 0.9);
+      --panel-border: rgba(224, 180, 106, 0.22);
+      --panel-border-cool: rgba(102, 178, 235, 0.24);
+      --text-main: #f3efe6;
+      --text-muted: #b8c2cc;
+      --text-dim: #8896a4;
+
+      /* Instrument Status LEDs */
+      --led-red: #ff3b30;
+      --led-red-glow: rgba(255, 59, 48, 0.55);
+      --led-orange: #ff9500;
+      --led-orange-glow: rgba(255, 149, 0, 0.55);
+      --led-green: #28cd41;
+      --led-green-glow: rgba(40, 205, 65, 0.55);
+      --cg6-blue: #1b6ec2;
+
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --shadow-elev: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      color: var(--text-main);
+      background-color: var(--abyss-deep);
+      line-height: 1.7;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    /* Fixed Layered Geophysical Background: Sky -> Mountains -> Continental & Oceanic Crust -> Mantle */
+    .geo-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background: linear-gradient(
+        180deg,
+        #071729 0%,
+        #0c2744 26%,
+        #113759 48%,
+        #182d3f 64%,
+        #1e232a 82%,
+        #17110e 100%
+      );
+      overflow: hidden;
+    }
+
+    .geo-backdrop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    /* Topographic contour pattern overlay */
+    .contour-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.14;
+      background-image:
+        radial-gradient(ellipse 65% 45% at 18% 20%, transparent 62%, rgba(224, 180, 106, 0.35) 63%, transparent 64%),
+        radial-gradient(ellipse 50% 35% at 18% 20%, transparent 44%, rgba(224, 180, 106, 0.28) 45%, transparent 46%),
+        radial-gradient(ellipse 75% 40% at 84% 72%, transparent 58%, rgba(92, 178, 240, 0.35) 59%, transparent 60%),
+        radial-gradient(ellipse 55% 28% at 84% 72%, transparent 38%, rgba(92, 178, 240, 0.25) 39%, transparent 40%);
+    }
+
+    /* Navigation Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(6, 19, 34, 0.82);
+      border-bottom: 1px solid rgba(224, 180, 106, 0.2);
+    }
+
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+      text-decoration: none;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--led-green);
+      box-shadow: 0 0 12px var(--led-green-glow);
+      animation: pulse-green 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-green {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.2); opacity: 0.65; }
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--contour-gold);
+    }
+
+    /* Main Layout */
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem 5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 3rem;
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      border-radius: 24px;
+      border: 1px solid rgba(224, 180, 106, 0.28);
+      background: linear-gradient(135deg, rgba(10, 29, 50, 0.86), rgba(22, 34, 46, 0.82));
+      backdrop-filter: blur(12px);
+      padding: 2.5rem;
+      box-shadow: var(--shadow-elev);
+      overflow: hidden;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 2rem;
+      align-items: center;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--contour-gold);
+      background: rgba(224, 180, 106, 0.12);
+      border: 1px solid rgba(224, 180, 106, 0.35);
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.85rem, 3.6vw, 2.8rem);
+      line-height: 1.25;
+      font-weight: 900;
+      letter-spacing: 0.01em;
+      margin-bottom: 0.85rem;
+      background: linear-gradient(90deg, #f8f3ea 0%, #e6c689 55%, #7fc8f8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-lead {
+      color: var(--text-muted);
+      font-size: 1.04rem;
+      max-width: 62ch;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-highlights {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.85rem;
+    }
+
+    .kpi-card {
+      background: rgba(6, 17, 30, 0.72);
+      border: 1px solid rgba(127, 200, 248, 0.2);
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1.05rem;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-bottom: 0.2rem;
+    }
+
+    .kpi-value {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--contour-gold);
+      margin-top: 0.15rem;
+    }
+
+    /* Hero Crust Mini-Visual Card */
+    .crust-card {
+      background: rgba(5, 14, 25, 0.86);
+      border: 1px solid rgba(224, 180, 106, 0.28);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .crust-card-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--contour-gold);
+    }
+
+    .crust-diagram-box {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: #071728;
+    }
+
+    .crust-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      font-size: 0.78rem;
+    }
+
+    .crust-legend-item {
+      padding: 0.45rem 0.55rem;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid var(--contour-gold);
+    }
+
+    .crust-legend-item.ocean { border-left-color: #3da5f4; }
+    .crust-legend-item.mountain { border-left-color: #e8e4dc; }
+
+    /* Section Panels */
+    .section {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 2.2rem;
+      box-shadow: var(--shadow-elev);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(224, 180, 106, 0.18);
+    }
+
+    .section-tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #7fc8f8;
+      margin-bottom: 0.35rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .section-desc {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      max-width: 68ch;
+      margin-top: 0.35rem;
+    }
+
+    /* Leveling Workflow Section */
+    .leveling-layout {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 1.75rem;
+      align-items: start;
+    }
+
+    .traffic-flow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: rgba(4, 12, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .led-stage {
+      flex: 1;
+      text-align: center;
+      padding: 0.65rem 0.5rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .led-stage.active {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(224, 180, 106, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .led-orb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      margin: 0 auto 0.45rem;
+    }
+
+    .led-orb.red { background: var(--led-red); box-shadow: 0 0 14px var(--led-red-glow); }
+    .led-orb.orange { background: var(--led-orange); box-shadow: 0 0 14px var(--led-orange-glow); }
+    .led-orb.green { background: var(--led-green); box-shadow: 0 0 14px var(--led-green-glow); }
+
+    .led-stage strong {
+      display: block;
+      font-size: 0.9rem;
+    }
+
+    .led-stage span {
+      font-size: 0.76rem;
+      color: var(--text-dim);
+    }
+
+    .flow-arrow {
+      color: var(--contour-gold);
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+
+    .step-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .step-card {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 1rem;
+      background: rgba(6, 18, 32, 0.78);
+      border: 1px solid rgba(127, 200, 248, 0.16);
+      border-radius: 14px;
+      padding: 0.85rem;
+      align-items: center;
+      transition: border-color 0.2s ease;
+    }
+
+    .step-card:hover {
+      border-color: rgba(224, 180, 106, 0.48);
+    }
+
+    .step-thumb {
+      width: 112px;
+      height: 112px;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: zoom-in;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .step-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.3s ease;
+    }
+
+    .step-thumb:hover img {
+      transform: scale(1.06);
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      margin-bottom: 0.35rem;
+    }
+
+    .badge-red { background: rgba(255, 59, 48, 0.16); color: #ff7c75; border: 1px solid rgba(255, 59, 48, 0.35); }
+    .badge-orange { background: rgba(255, 149, 0, 0.16); color: #ffba52; border: 1px solid rgba(255, 149, 0, 0.35); }
+    .badge-green { background: rgba(40, 205, 65, 0.16); color: #69e97c; border: 1px solid rgba(40, 205, 65, 0.35); }
+
+    .step-card h3 {
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .step-card p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    /* Interactive CG-6 Leveling Simulator */
+    .simulator-card {
+      background: linear-gradient(160deg, rgba(11, 30, 52, 0.94), rgba(6, 16, 28, 0.96));
+      border: 1px solid rgba(102, 178, 235, 0.34);
+      border-radius: var(--radius-lg);
+      padding: 1.4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .sim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .sim-header h3 {
+      font-size: 1.05rem;
+      color: #8fd0ff;
+    }
+
+    .cg6-chassis {
+      background: linear-gradient(180deg, #1f74cc 0%, #1659a1 100%);
+      border-radius: 16px;
+      padding: 1.1rem;
+      border: 2px solid #4fa3f7;
+      box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.22), 0 12px 26px rgba(0, 0, 0, 0.45);
+    }
+
+    .cg6-screen {
+      background: #9db4a4;
+      color: #15211a;
+      border: 4px solid #dde6ea;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8rem;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .cg6-screen-top {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(21, 33, 26, 0.28);
+      padding-bottom: 0.35rem;
+      margin-bottom: 0.5rem;
+      font-weight: 700;
+    }
+
+    .cg6-level-target {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.75rem;
+      align-items: center;
+    }
+
+    .crosshair-box {
+      width: 78px;
+      height: 78px;
+      border: 2px solid #1e3326;
+      border-radius: 8px;
+      position: relative;
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .crosshair-box::before,
+    .crosshair-box::after {
+      content: "";
+      position: absolute;
+      background: rgba(21, 33, 26, 0.35);
+    }
+
+    .crosshair-box::before { left: 50%; top: 0; bottom: 0; width: 1px; }
+    .crosshair-box::after { top: 50%; left: 0; right: 0; height: 1px; }
+
+    .crosshair-zone {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 1.5px dashed #1e3326;
+      border-radius: 50%;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .crosshair-dot {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #15211a;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      transition: all 0.12s ease;
+    }
+
+    .cg6-keypad-bar {
+      margin-top: 0.85rem;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      border-radius: 999px;
+      padding: 0.55rem 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .arc-led {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      transition: all 0.25s ease;
+    }
+
+    .arc-led.red { background: var(--led-red); box-shadow: 0 0 18px var(--led-red-glow); }
+    .arc-led.orange { background: var(--led-orange); box-shadow: 0 0 18px var(--led-orange-glow); }
+    .arc-led.green { background: var(--led-green); box-shadow: 0 0 18px var(--led-green-glow); }
+
+    .sim-record-btn {
+      padding: 0.42rem 0.95rem;
+      border-radius: 8px;
+      border: none;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: #0c2b4d;
+      color: #a9c6e6;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .sim-record-btn.ready {
+      background: var(--led-green);
+      color: #06210c;
+      box-shadow: 0 0 14px var(--led-green-glow);
+    }
+
+    .sim-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    .knob-control {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 0.7rem 0.85rem;
+    }
+
+    .knob-control.priority {
+      border-color: rgba(224, 180, 106, 0.45);
+      background: rgba(224, 180, 106, 0.07);
+    }
+
+    .knob-control label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .knob-control input[type="range"] {
+      width: 100%;
+      accent-color: var(--contour-gold);
+      cursor: pointer;
+    }
+
+    .sim-presets {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      flex: 1;
+      min-width: 110px;
+      padding: 0.45rem 0.6rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .preset-btn:hover {
+      background: rgba(224, 180, 106, 0.16);
+      border-color: var(--contour-gold);
+    }
+
+    .sim-status-note {
+      font-size: 0.84rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+      border-left: 3px solid var(--contour-gold);
+    }
+
+    /* Recording & Data Section */
+    .protocol-banner {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .protocol-step {
+      background: rgba(6, 18, 32, 0.78);
+      border: 1px solid rgba(102, 178, 235, 0.22);
+      border-radius: 14px;
+      padding: 1rem;
+    }
+
+    .protocol-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--contour-gold);
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    .protocol-step h4 {
+      font-size: 0.98rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .protocol-step p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .data-visual-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 1.75rem;
+      align-items: stretch;
+    }
+
+    .chart-box, .verify-box {
+      background: rgba(5, 14, 26, 0.84);
+      border: 1px solid rgba(224, 180, 106, 0.22);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+
+    .chart-header h3 {
+      font-size: 1.02rem;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .chart-tooltip {
+      margin-top: 0.65rem;
+      padding: 0.6rem 0.85rem;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* Properly Rotated Upright Container for S__34414702.jpg */
+    .rotated-photo-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #040d17;
+      cursor: zoom-in;
+      margin: 0.65rem 0;
+    }
+
+    .rotated-photo-frame img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 75%;
+      height: 133.3333%;
+      object-fit: cover;
+      transform: translate(-50%, -50%) rotate(-90deg);
+      transition: transform 0.3s ease;
+    }
+
+    .rotated-photo-frame:hover img {
+      transform: translate(-50%, -50%) rotate(-90deg) scale(1.03);
+    }
+
+    /* Data Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid rgba(224, 180, 106, 0.22);
+      background: rgba(4, 12, 22, 0.82);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      font-size: 0.88rem;
+    }
+
+    thead {
+      background: rgba(27, 110, 194, 0.22);
+    }
+
+    th {
+      padding: 0.85rem 0.75rem;
+      text-align: left;
+      font-weight: 700;
+      color: #cbe7ff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.72rem 0.75rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      vertical-align: top;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background 0.18s ease;
+    }
+
+    tbody tr:hover,
+    tbody tr.active-row {
+      background: rgba(224, 180, 106, 0.12);
+    }
+
+    .reading-cell {
+      font-family: "JetBrains Mono", monospace;
+      line-height: 1.45;
+    }
+
+    .reading-time {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .station-pill {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      background: rgba(224, 180, 106, 0.16);
+      color: var(--contour-gold);
+      border: 1px solid rgba(224, 180, 106, 0.35);
+    }
+
+    /* Crust & Instrument Science Cards */
+    .crust-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .geology-card {
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      background: rgba(6, 18, 32, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .geology-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+    }
+
+    .geology-card.mountain::before { background: linear-gradient(90deg, #e8e4dc, #a99886); }
+    .geology-card.continental::before { background: linear-gradient(90deg, #b88b58, #6d5544); }
+    .geology-card.oceanic::before { background: linear-gradient(90deg, #2d82c4, #0f365c); }
+
+    .geology-card h3 {
+      font-size: 1.06rem;
+      margin-bottom: 0.45rem;
+    }
+
+    .geology-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--contour-gold);
+      margin-bottom: 0.55rem;
+    }
+
+    .geology-card p {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .specs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem;
+    }
+
+    .spec-panel {
+      background: rgba(5, 14, 26, 0.76);
+      border: 1px solid rgba(102, 178, 235, 0.2);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+    }
+
+    .spec-panel h3 {
+      font-size: 1.04rem;
+      color: #8fd0ff;
+      margin-bottom: 0.75rem;
+    }
+
+    .spec-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .spec-list li strong {
+      color: var(--text-main);
+    }
+
+    /* Photo Gallery */
+    .gallery-filters {
+      display: flex;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 0.4rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-btn.active,
+    .filter-btn:hover {
+      background: rgba(224, 180, 106, 0.2);
+      border-color: var(--contour-gold);
+      color: var(--text-main);
+    }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .photo-card {
+      background: rgba(5, 15, 27, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+
+    .photo-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(224, 180, 106, 0.55);
+    }
+
+    .photo-media {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: #030a12;
+      cursor: zoom-in;
+    }
+
+    .photo-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+
+    .photo-media:hover img {
+      transform: scale(1.05);
+    }
+
+    .photo-media.rotate-upright img {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 75%;
+      height: 133.3333%;
+      transform: translate(-50%, -50%) rotate(-90deg);
+    }
+
+    .photo-media.rotate-upright:hover img {
+      transform: translate(-50%, -50%) rotate(-90deg) scale(1.05);
+    }
+
+    .photo-tag {
+      position: absolute;
+      top: 0.65rem;
+      left: 0.65rem;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(5, 14, 25, 0.82);
+      border: 1px solid rgba(224, 180, 106, 0.45);
+      color: var(--contour-gold);
+      backdrop-filter: blur(6px);
+    }
+
+    .photo-body {
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      flex: 1;
+    }
+
+    .photo-body h4 {
+      font-size: 0.98rem;
+      color: var(--text-main);
+    }
+
+    .photo-body p {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .photo-filename {
+      margin-top: auto;
+      padding-top: 0.45rem;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(3, 10, 18, 0.92);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-inner {
+      max-width: 960px;
+      width: 100%;
+      background: #08182b;
+      border: 1px solid rgba(224, 180, 106, 0.35);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      max-height: 92vh;
+    }
+
+    .lightbox-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.85rem 1.2rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 1rem;
+    }
+
+    .lightbox-actions {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .lb-btn {
+      padding: 0.4rem 0.8rem;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .lb-btn:hover {
+      border-color: var(--contour-gold);
+      background: rgba(224, 180, 106, 0.18);
+    }
+
+    .lightbox-stage {
+      flex: 1;
+      min-height: 360px;
+      max-height: 68vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #030b14;
+      padding: 1rem;
+    }
+
+    .lightbox-stage img {
+      max-width: 100%;
+      max-height: 62vh;
+      object-fit: contain;
+      border-radius: 8px;
+      transition: transform 0.25s ease;
+    }
+
+    .lightbox-caption {
+      padding: 0.9rem 1.2rem;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      padding: 2rem 1rem 3rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(4, 11, 20, 0.72);
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid,
+      .leveling-layout,
+      .data-visual-grid,
+      .crust-cards-grid,
+      .specs-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .protocol-banner {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      .hero,
+      .section {
+        padding: 1.35rem;
+      }
+
+      .hero-highlights,
+      .protocol-banner,
+      .sim-controls,
+      .crust-legend {
+        grid-template-columns: 1fr;
+      }
+
+      .step-card {
+        grid-template-columns: 1fr;
+      }
+
+      .step-thumb {
+        width: 100%;
+        height: 190px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Geophysical Background: Mountain Range + Continental Crust + Oceanic Crust + Moho & Mantle -->
+  <div class="geo-backdrop" aria-hidden="true">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#061423" />
+          <stop offset="48%" stop-color="#0d2945" />
+          <stop offset="100%" stop-color="#174469" />
+        </linearGradient>
+        <linearGradient id="mountainFar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#354b5e" />
+          <stop offset="100%" stop-color="#1a2c3d" />
+        </linearGradient>
+        <linearGradient id="mountainNear" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#6b5c50" />
+          <stop offset="55%" stop-color="#483d36" />
+          <stop offset="100%" stop-color="#2e2724" />
+        </linearGradient>
+        <linearGradient id="oceanWater" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1c6196" stop-opacity="0.72" />
+          <stop offset="55%" stop-color="#0e3a63" stop-opacity="0.88" />
+          <stop offset="100%" stop-color="#071e38" stop-opacity="0.96" />
+        </linearGradient>
+        <linearGradient id="contCrust" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#5d4c3e" />
+          <stop offset="50%" stop-color="#44372e" />
+          <stop offset="100%" stop-color="#2f2722" />
+        </linearGradient>
+        <linearGradient id="oceanCrust" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#23313f" />
+          <stop offset="100%" stop-color="#16212c" />
+        </linearGradient>
+        <linearGradient id="mantleGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3a1d16" />
+          <stop offset="50%" stop-color="#592214" />
+          <stop offset="100%" stop-color="#240e0a" />
+        </linearGradient>
+      </defs>
+
+      <!-- Atmosphere / Sky -->
+      <rect width="1600" height="900" fill="url(#skyGrad)" />
+
+      <!-- Subtle Star / Grid Points -->
+      <g fill="#a9d4f5" opacity="0.28">
+        <circle cx="140" cy="85" r="1.5" />
+        <circle cx="310" cy="52" r="1.2" />
+        <circle cx="540" cy="95" r="1.6" />
+        <circle cx="880" cy="64" r="1.4" />
+        <circle cx="1170" cy="110" r="1.5" />
+        <circle cx="1430" cy="70" r="1.8" />
+      </g>
+
+      <!-- Distant Mountain Range -->
+      <path d="M0,455 L110,335 L220,390 L355,255 L485,365 L615,280 L765,410 L910,365 L1045,455 L1600,455 L1600,560 L0,560 Z"
+            fill="url(#mountainFar)" opacity="0.72" />
+
+      <!-- Foreground Mountain Range + Snow Caps -->
+      <path d="M0,490 L95,380 L195,435 L330,275 L435,385 L545,230 L690,395 L815,350 L955,485 L1600,485 L1600,600 L0,600 Z"
+            fill="url(#mountainNear)" />
+      <path d="M330,275 L292,320 L328,312 L356,334 L375,322 Z" fill="#dcd6cc" opacity="0.65" />
+      <path d="M545,230 L495,295 L536,282 L560,308 L585,290 L612,305 Z" fill="#eae5dc" opacity="0.78" />
+
+      <!-- Ocean Basin (Right Half) -->
+      <path d="M895,485 L1600,485 L1600,625 L1085,625 C1015,595 955,545 895,485 Z"
+            fill="url(#oceanWater)" />
+      <!-- Sea Surface Highlights -->
+      <path d="M905,490 Q1080,484 1255,490 T1600,488" fill="none" stroke="#85cdfc" stroke-width="2" opacity="0.45" />
+
+      <!-- Upper Mantle Layer (Below Moho) -->
+      <rect x="0" y="650" width="1600" height="250" fill="url(#mantleGrad)" />
+
+      <!-- Continental Crust with Deep Mountain Root (Isostasy) -->
+      <path d="M0,490 L895,485 C945,535 1005,585 1075,615 L1055,685 C860,670 725,735 550,765 C375,755 210,695 0,685 Z"
+            fill="url(#contCrust)" />
+
+      <!-- Oceanic Crust (Thinner, Dense Basalt Layer) -->
+      <path d="M1075,615 C1210,618 1390,610 1600,605 L1600,675 C1390,678 1205,682 1055,685 Z"
+            fill="url(#oceanCrust)" />
+
+      <!-- Mohorovicic Discontinuity (Moho) Glow Line -->
+      <path d="M0,685 C210,695 375,755 550,765 C725,735 860,670 1055,685 C1205,682 1390,678 1600,675"
+            fill="none" stroke="#e0b46a" stroke-width="2.5" stroke-dasharray="10 7" opacity="0.55" />
+    </svg>
+  </div>
+  <div class="contour-overlay" aria-hidden="true"></div>
+
+  <!-- Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>重力量測實驗記錄 <span class="mono" style="color: var(--contour-gold); font-size: 0.85em;">CG-6 AUTOGRAV™</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#leveling">水平校準操作</a>
+        <a href="#recording">紀錄方式與數據</a>
+        <a href="#crust-physics">地殼與重力原理</a>
+        <a href="#gallery">實驗照片紀錄</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <span class="hero-badge">地球物理探勘實作・2026/12/02 觀測紀錄</span>
+          <h1>Scintrex CG-6 相對重力儀<br />水平校準與野外量測記錄</h1>
+          <p class="hero-lead">
+            記錄全自動陸地相對重力儀 <strong style="color: #fff;">CG-6 Autograv™</strong> 的現場調平操作與五連測觀測流程。從非傳統氣泡的雙軸電子傾斜指示燈（<strong>紅 → 橘 → 綠</strong>），到水平後每 <strong>30 秒</strong>自動取樣一次、連續 <strong>5 筆</strong>讀數的完整數據彙整，置於大陸地殼、海洋地殼與山脈構造的重力視野下呈現。
+          </p>
+          <div class="hero-highlights">
+            <div class="kpi-card">
+              <div class="kpi-label">水平校準機制</div>
+              <div class="kpi-value">右側腳架旋鈕優先調平</div>
+              <div class="kpi-sub">紅燈 → 橘燈 → 綠燈（完全水平）</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">自動取樣設定</div>
+              <div class="kpi-value mono">Timer: 030s × N: 0005</div>
+              <div class="kpi-sub">水平後按 RECORD 連續測 5 次</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">本次測線範圍</div>
+              <div class="kpi-value mono">測點 0 – 16（9 點 / 45 筆）</div>
+              <div class="kpi-sub">區間 2446.3723 – 2446.4840 mGal</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">儀器靈敏度</div>
+              <div class="kpi-value mono">0.1 μGal 解析度</div>
+              <div class="kpi-sub">無靜電熔凝石英彈簧・約 400 萬級設備</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Crust & Mountain Profile Card -->
+        <aside class="crust-card" aria-label="地殼構造與重力剖面示意">
+          <div class="crust-card-title">
+            <span>地殼構造 × 重力場剖面</span>
+            <span class="mono" style="font-size: 0.76rem; color: #7fc8f8;">ISOSTASY &amp; MOHO</span>
+          </div>
+          <div class="crust-diagram-box">
+            <svg viewBox="0 0 420 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="山脈、大陸地殼與海洋地殼剖面圖">
+              <rect width="420" height="230" fill="#071728" />
+              <!-- Gravity anomaly curve -->
+              <path d="M18,46 C65,48 95,78 135,76 C180,74 205,48 250,46 C290,44 335,28 402,32"
+                    fill="none" stroke="#e0b46a" stroke-width="2" stroke-dasharray="4 3" />
+              <text x="20" y="25" fill="#e0b46a" font-size="10" font-family="Noto Sans TC, sans-serif">理論布格重力異常趨勢</text>
+              <text x="115" y="68" fill="#f3efe6" font-size="9" font-family="Noto Sans TC, sans-serif">山根負異常</text>
+              <text x="322" y="24" fill="#7fc8f8" font-size="9" font-family="Noto Sans TC, sans-serif">洋殼高密度正異常</text>
+
+              <!-- Mountain -->
+              <path d="M0,126 L55,122 L105,74 L142,102 L175,68 L225,124 L258,124 L258,136 L0,136 Z" fill="#7c6c5d" />
+              <path d="M175,68 L158,86 L174,82 L187,91 Z" fill="#ebe7df" />
+              <!-- Ocean -->
+              <path d="M258,124 L420,124 L420,158 L302,158 C286,148 272,136 258,124 Z" fill="#18598e" />
+              <!-- Mantle -->
+              <rect x="0" y="170" width="420" height="60" fill="#542215" />
+              <!-- Continental Crust -->
+              <path d="M0,126 L258,124 C272,136 286,148 302,158 L296,178 C240,174 205,196 150,204 C95,198 48,178 0,176 Z" fill="#5e4b3c" />
+              <!-- Oceanic Crust -->
+              <path d="M302,158 L420,154 L420,172 L296,178 Z" fill="#233242" />
+              <!-- Moho -->
+              <path d="M0,176 C48,178 95,198 150,204 C205,196 240,174 296,178 L420,172" fill="none" stroke="#e0b46a" stroke-width="1.5" stroke-dasharray="5 3" />
+
+              <text x="18" y="156" fill="#f3efe6" font-size="10.5" font-weight="700" font-family="Noto Sans TC, sans-serif">大陸地殼 (ρ≈2.7 g/cm³)</text>
+              <text x="122" y="194" fill="#e6c689" font-size="9.5" font-family="Noto Sans TC, sans-serif">山根補償</text>
+              <text x="312" y="144" fill="#cbe7ff" font-size="10" font-weight="700" font-family="Noto Sans TC, sans-serif">海洋</text>
+              <text x="310" y="167" fill="#a8c9e8" font-size="9.5" font-family="Noto Sans TC, sans-serif">海洋地殼 (ρ≈2.95)</text>
+              <text x="18" y="218" fill="#f0a88c" font-size="10" font-family="Noto Sans TC, sans-serif">上部地函 (Moho 莫霍面以下)</text>
+            </svg>
+          </div>
+          <div class="crust-legend">
+            <div class="crust-legend-item mountain">
+              <strong>山脈地形</strong><br />
+              <span style="color: var(--text-muted);">高程與山根影響重力梯度</span>
+            </div>
+            <div class="crust-legend-item">
+              <strong>大陸地殼</strong><br />
+              <span style="color: var(--text-muted);">花崗岩質厚殼（35–70 km）</span>
+            </div>
+            <div class="crust-legend-item ocean">
+              <strong>海洋地殼</strong><br />
+              <span style="color: var(--text-muted);">玄武岩薄殼（5–10 km）</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Section 1: Leveling Calibration -->
+    <section id="leveling" class="section">
+      <div class="section-header">
+        <div>
+          <span class="section-tag">Core Procedure 01 • Electronic Tilt Leveling</span>
+          <h2 class="section-title">水平校準使用方式：非傳統氣泡測量，右側旋鈕調平三部曲</h2>
+          <p class="section-desc">
+            CG-6 捨棄傳統人工判讀氣泡水準儀的方式，改以機身底座雙軸電子傾斜感測器搭配面板兩側彎月形 LED 指示燈。操作時從<strong>兩隻腳上的旋鈕由右側開始轉動</strong>，引導燈號依序從<strong>紅燈 → 橘燈 → 綠燈</strong>變化；兩側皆亮<strong>綠燈</strong>即代表完全校準成功。
+          </p>
+        </div>
+      </div>
+
+      <div class="leveling-layout">
+        <!-- Left: Real Photo Sequence -->
+        <div>
+          <div class="traffic-flow" role="tablist" aria-label="燈號變化階段">
+            <div class="led-stage active" data-preset="red">
+              <div class="led-orb red"></div>
+              <strong>1. 紅燈警示</strong>
+              <span>傾斜過大・未校準</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="led-stage" data-preset="orange">
+              <div class="led-orb orange"></div>
+              <strong>2. 橘燈過渡</strong>
+              <span>由右旋鈕開始調平</span>
+            </div>
+            <div class="flow-arrow">→</div>
+            <div class="led-stage" data-preset="green">
+              <div class="led-orb green"></div>
+              <strong>3. 雙側綠燈</strong>
+              <span>完全校準成功</span>
+            </div>
+          </div>
+
+          <div class="step-cards">
+            <article class="step-card">
+              <div class="step-thumb" onclick="openLightbox('S__34414705.jpg', '步驟 1：初始未校準狀態（雙側紅燈）', '儀器剛架設於測點時，兩側弧形指示燈皆亮起紅燈，表示傾斜量超出容許範圍，需先進行腳架旋鈕調平。', 0)">
+                <img src="S__34414705.jpg" alt="CG-6 初始紅燈未水平狀態" loading="lazy" />
+              </div>
+              <div>
+                <span class="step-badge badge-red">STEP 1 • 紅燈（未校準）</span>
+                <h3>架設三腳架底座與初始紅燈警示</h3>
+                <p>儀器放置於測點洗石子台階上後，面板左右兩側 LED 燈號皆呈現<strong>紅色</strong>，代表儀器尚未水平，此時應待在待機畫面準備調平。</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-thumb" onclick="openLightbox('S__34414704.jpg', '步驟 2：轉動右側腳架旋鈕（右綠左橘過渡態）', '實測時間 01:42:55，操作者轉動右側腳架旋鈕後，右側燈號轉綠、左側進入橘燈，螢幕顯示傾斜已收斂至 -12 與 +1。', 0)">
+                <img src="S__34414704.jpg" alt="轉動右側腳架旋鈕，右綠左橘" loading="lazy" />
+              </div>
+              <div>
+                <span class="step-badge badge-orange">STEP 2 • 橘燈（由右側旋鈕開始轉）</span>
+                <h3>以兩隻腳上的旋鈕由右側開始轉動</h3>
+                <p>不看傳統氣泡，直接手握<strong>右側三腳架腳架旋鈕</strong>開始旋轉微調，搭配另一腳旋鈕配合，使指示燈從紅色轉為<strong>橘色</strong>並逐步接近水平（照片中右側已轉綠、左側呈橘燈，螢幕傾斜顯示 <span class="mono">-12 / +1</span>）。</p>
+              </div>
+            </article>
+
+            <article class="step-card">
+              <div class="step-thumb" onclick="openLightbox('S__34414703.jpg', '步驟 3：雙側綠燈完全校準成功並記錄中', '實測時間 01:44:47，雙側 LED 均為綠燈，傾斜讀數收斂至 +0 與 +3，按下 RECORD 進入連續量測。', 0)">
+                <img src="S__34414703.jpg" alt="雙側綠燈完全校準成功並開始 RECORDING" loading="lazy" />
+              </div>
+              <div>
+                <span class="step-badge badge-green">STEP 3 • 綠燈（完全校準成功）</span>
+                <h3>雙側綠燈亮起，按下 RECORD 開始量測</h3>
+                <p>當兩側指示燈皆轉為<strong>綠色</strong>，即代表完全校準成功（照片中螢幕顯示傾斜 <span class="mono">+0 / +3</span>、狀態轉為 <span class="mono">RECORDING</span>、即時重力值 <span class="mono">2446.3322 mGal</span>）。</p>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- Right: Interactive CG-6 Leveling Simulator -->
+        <div class="simulator-card">
+          <div class="sim-header">
+            <h3>互動模擬：CG-6 電子水平校準體驗</h3>
+            <span class="mono" style="font-size: 0.78rem; color: var(--contour-gold);">INTERACTIVE LAB</span>
+          </div>
+
+          <div class="cg6-chassis">
+            <div class="cg6-screen">
+              <div class="cg6-screen-top">
+                <span id="sim-mode">IDLE / STANDBY</span>
+                <span id="sim-timer">Timer: 030 | N: 0005</span>
+              </div>
+              <div class="cg6-level-target">
+                <div>
+                  <div style="font-size: 0.75rem; opacity: 0.8;">ELECTRONIC TILT (arcsec)</div>
+                  <div style="font-size: 1.05rem; font-weight: 700; margin: 0.15rem 0;">
+                    X: <span id="sim-x">+145</span> &nbsp; Y: <span id="sim-y">-110</span>
+                  </div>
+                  <div id="sim-reading" style="font-size: 0.88rem; font-weight: 700;">--STANDBY-- mGal</div>
+                </div>
+                <div class="crosshair-box" aria-label="電子水平十字準心">
+                  <div class="crosshair-zone"></div>
+                  <div id="sim-dot" class="crosshair-dot"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="cg6-keypad-bar">
+              <div id="sim-led-left" class="arc-led red" title="左側傾斜指示燈">L</div>
+              <button id="sim-record-btn" class="sim-record-btn" type="button">RECORD (請先調平)</button>
+              <div id="sim-led-right" class="arc-led red" title="右側傾斜指示燈">R</div>
+            </div>
+          </div>
+
+          <div class="sim-controls">
+            <div class="knob-control priority">
+              <label for="knob-right">
+                <span>① 右側腳架旋鈕（優先轉）</span>
+                <span id="val-right" class="mono">+145</span>
+              </label>
+              <input id="knob-right" type="range" min="-200" max="200" value="145" />
+            </div>
+            <div class="knob-control">
+              <label for="knob-left">
+                <span>② 左側／輔助腳旋鈕</span>
+                <span id="val-left" class="mono">-110</span>
+              </label>
+              <input id="knob-left" type="range" min="-200" max="200" value="-110" />
+            </div>
+          </div>
+
+          <div class="sim-presets">
+            <button type="button" class="preset-btn" onclick="setSimTilt(150, -120)">重設紅燈（未調平）</button>
+            <button type="button" class="preset-btn" onclick="setSimTilt(1, -12)">實作中（右綠左橘）</button>
+            <button type="button" class="preset-btn" onclick="setSimTilt(3, 0)">完全水平（雙綠燈）</button>
+          </div>
+
+          <div id="sim-note" class="sim-status-note">
+            提示：先拖曳「① 右側腳架旋鈕」向 0 靠近，觀察右側 LED 從紅 → 橘 → 綠，再調整左側旋鈕使兩側同時亮綠燈！
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Recording Method & Field Dataset -->
+    <section id="recording" class="section">
+      <div class="section-header">
+        <div>
+          <span class="section-tag">Core Procedure 02 • 5-Cycle 30s Sampling</span>
+          <h2 class="section-title">紀錄方式與實驗數據：水平後按紀錄，每 30 秒連測 5 次</h2>
+          <p class="section-desc">
+            當雙側指示燈呈現綠燈水平後，按下 <span class="mono">RECORD</span> 鍵啟動自動序列量測（螢幕右上角設定為 <span class="mono">Timer: 030</span> 與 <span class="mono">N: 0005</span>）。每個測點連續量測 <strong>5 次</strong>、每次間隔 <strong>30 秒</strong>，並依測點 <span class="mono">0、2、4、6m、8、10、12、14、16</span> 逐筆抄錄至紙本紀錄表。
+          </p>
+        </div>
+      </div>
+
+      <div class="protocol-banner">
+        <div class="protocol-step">
+          <div class="protocol-num">STEP 01</div>
+          <h4>完成雙綠燈調平</h4>
+          <p>由右側旋鈕起手調平兩腳架，確認紅 → 橘 → 綠燈就緒。</p>
+        </div>
+        <div class="protocol-step">
+          <div class="protocol-num">STEP 02</div>
+          <h4>按下 RECORD 啟動</h4>
+          <p>保持人員靜止遠離腳架震動，儀器自動讀取 5 個週期。</p>
+        </div>
+        <div class="protocol-step">
+          <div class="protocol-num">STEP 03</div>
+          <h4>30 秒 × 5 次連續量測</h4>
+          <p>如測點 14：<span class="mono">02:38:34</span> 起每 30 秒記一筆至 <span class="mono">02:40:34</span>。</p>
+        </div>
+        <div class="protocol-step">
+          <div class="protocol-num">STEP 04</div>
+          <h4>手寫抄錄與迴圈閉合</h4>
+          <p>抄錄 <span class="mono">2446.xxxx mGal</span> 與時間，供後續漂移與異常修正。</p>
+        </div>
+      </div>
+
+      <div class="data-visual-grid">
+        <!-- SVG Chart -->
+        <div class="chart-box">
+          <div class="chart-header">
+            <h3>測點 0 – 16 重力觀測曲線（五連測讀數分布與平均值）</h3>
+            <span class="mono" style="font-size: 0.8rem; color: var(--contour-gold);">單位：mGal（基點 0 均值 ≈ 2446.4770）</span>
+          </div>
+          <div class="chart-wrap">
+            <svg id="gravity-chart" viewBox="0 0 700 320" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="測點 0 到 16 重力值折線與散點圖"></svg>
+          </div>
+          <div id="chart-tooltip" class="chart-tooltip">
+            <span>點擊圖表測點或下方表格列，可檢視該測點 5 筆讀數與相對基點變化量。</span>
+            <span class="mono" style="color: #7fc8f8;">總趨勢：0m → 16m 約 -0.0993 mGal</span>
+          </div>
+        </div>
+
+        <!-- Verification Photo Card (Upright Rotated LCD + Log Sheet Link) -->
+        <div class="verify-box">
+          <div class="chart-header">
+            <h3>螢幕 × 紀錄表交叉核對（測點 14）</h3>
+            <span class="mono" style="font-size: 0.76rem; color: #69e97c;">已自動轉正 90°</span>
+          </div>
+          <div class="rotated-photo-frame" onclick="openLightbox('S__34414702.jpg', 'CG-6 螢幕特寫核對（測點 14 五筆數值）', '螢幕顯示 Timer: 030、N: 0005 s，並記錄 02:38:34 至 02:40:34 共 5 筆重力值（2446.3934, 2446.3890, 2446.4087, 2446.3996, 2446.3913），與紙本紀錄表測點 14 完全吻合。', -90)">
+            <img src="S__34414702.jpg" alt="CG-6 螢幕顯示測點 14 五筆重力讀數" loading="lazy" />
+          </div>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.35rem;">
+            螢幕右上角清楚顯示 <span class="mono" style="color: #fff;">Timer: 030</span>、<span class="mono" style="color: #fff;">N: 0005 s</span>，下方 5 筆讀數（<span class="mono">2446.3934 ~ 2446.3913 mGal</span>）與紙本測點 <strong>14</strong> 紀錄完全一致。
+          </p>
+          <button type="button" class="preset-btn" style="margin-top: 0.65rem; flex: none;" onclick="openLightbox('S__34414701.jpg', '手寫重力實驗紀錄表（測點 0 – 16）', '完整記錄測點 0、2、4、6m、8、10、12、14、16 各 5 筆重力值與精確取樣時間（每 30 秒一筆），表頭標註日期、地點與迴圈。', 0)">
+            檢視完整手寫紀錄表原圖 (S__34414701.jpg)
+          </button>
+        </div>
+      </div>
+
+      <!-- Full Data Table -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>測點編號</th>
+              <th>第 1 次 (+0s)</th>
+              <th>第 2 次 (+30s)</th>
+              <th>第 3 次 (+60s)</th>
+              <th>第 4 次 (+90s)</th>
+              <th>第 5 次 (+120s)</th>
+              <th>平均值 (mGal)</th>
+              <th>標準差 (μGal)</th>
+              <th>相對測點 0 (μGal)</th>
+            </tr>
+          </thead>
+          <tbody id="data-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Section 3: Geological Context (Continental Crust, Oceanic Crust, Mountains) & CG-6 Theory -->
+    <section id="crust-physics" class="section">
+      <div class="section-header">
+        <div>
+          <span class="section-tag">Geophysical Context • Crust, Mountains &amp; Instrument</span>
+          <h2 class="section-title">地殼構造背景與 CG-6 儀器原理</h2>
+          <p class="section-desc">
+            重力探勘透過量測地表微伽（<span class="mono">μGal</span>）等級的重力差異，反演地下岩層密度分佈。無論是在高聳山脈、厚實的大陸地殼，或薄而緻密的海洋地殼上，重力異常皆忠實反映地殼厚度與地下構造。
+          </p>
+        </div>
+      </div>
+
+      <div class="crust-cards-grid">
+        <article class="geology-card mountain">
+          <h3>山脈與均衡補償（Isostasy）</h3>
+          <div class="geology-meta">高程地形 • 山根低密度深根</div>
+          <p>
+            山脈地表高程大，經自由空氣與布格改正後常呈現明顯的<strong>負布格重力異常</strong>，證明較輕的地殼物質向下形成深厚「山根」浮於地函之上，達成地殼均衡。
+          </p>
+        </article>
+
+        <article class="geology-card continental">
+          <h3>大陸地殼（Continental Crust）</h3>
+          <div class="geology-meta">厚約 35–70 km • 平均密度 ≈ 2.7 g/cm³</div>
+          <p>
+            主要為花崗岩質長英質岩石，正是本次 CG-6 陸地相對重力儀施測的舞台。地下斷層錯動、岩漿庫、隧道或溶洞空腔，皆會在此產生局部正或負重力異常。
+          </p>
+        </article>
+
+        <article class="geology-card oceanic">
+          <h3>海洋地殼（Oceanic Crust）</h3>
+          <div class="geology-meta">厚約 5–10 km • 平均密度 ≈ 2.95 g/cm³</div>
+          <p>
+            主要由高密度的玄武岩與輝長岩構成，莫霍面（Moho）深度較淺，使緻密地函更靠近地表，因此大洋盆地經海水質量改正後常呈現正重力異常。
+          </p>
+        </article>
+      </div>
+
+      <div class="specs-grid">
+        <div class="spec-panel">
+          <h3>Scintrex CG-6 Autograv™ 核心技術特色</h3>
+          <ul class="spec-list">
+            <li><strong>無靜電熔凝石英彈簧：</strong>結合靜電歸零技術，幾乎不受環境磁場與劇烈溫度變化的干擾。</li>
+            <li><strong>超高靈敏度與重複性：</strong>讀數解析度達 <span class="mono">0.1 μGal</span>（約地球表面平均重力 <span class="mono">9.8 m/s²</span> 的百億分之一），重複測量標準差小於 <span class="mono">5 μGal</span>。</li>
+            <li><strong>輕量化野外設計：</strong>含兩顆鋰電池僅約 <span class="mono">5.2–5.5 kg</span>，較前代 CG-5 減輕約 35%，適合多點移動施測。</li>
+            <li><strong>即時自動改正與迴圈法：</strong>自動針對固體潮汐（Tide）、傾斜（Tilt）、溫度與長期漂移（Drift）修正，並可搭配紙本表頭所示的「迴圈施測法」閉合扣除數小時線性漂移。</li>
+          </ul>
+        </div>
+        <div class="spec-panel">
+          <h3>主要地球物理應用領域</h3>
+          <ul class="spec-list">
+            <li><strong>構造地質與斷層調查：</strong>偵測地下斷層錯動、岩漿庫或不同密度地層界面造成的微小重力異常，推估地下構造幾何形貌。</li>
+            <li><strong>工程地質與空洞探測：</strong>搜尋喀斯特地形地下溶洞、廢棄礦坑、隧道或地層下陷潛勢區（地下空洞產生負重力異常）。</li>
+            <li><strong>資源探勘與水文監測：</strong>輔助尋找金屬礦床、油氣儲集構造（如鹽丘），以及評估區域地下水層儲量變化。</li>
+            <li><strong>精密大地測量：</strong>量測高解析度重力場以修正大地水準面（Geoid），協助提升衛星定位（GNSS）的高程精度。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Photo Gallery -->
+    <section id="gallery" class="section">
+      <div class="section-header">
+        <div>
+          <span class="section-tag">Field Archive • 7 Experimental Photos</span>
+          <h2 class="section-title">完整實驗照片與紀錄影像庫</h2>
+          <p class="section-desc">點擊任意照片可開啟大圖檢視並自由旋轉角度，方便核對儀器面板數值與紙本紀錄細節。</p>
+        </div>
+        <div class="gallery-filters" role="group" aria-label="照片分類篩選">
+          <button type="button" class="filter-btn active" data-filter="all">全部照片 (7)</button>
+          <button type="button" class="filter-btn" data-filter="leveling">水平校準 (3)</button>
+          <button type="button" class="filter-btn" data-filter="data">紀錄與螢幕 (2)</button>
+          <button type="button" class="filter-btn" data-filter="field">施測現場 (2)</button>
+        </div>
+      </div>
+
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+  </main>
+
+  <footer>
+    重力量測實驗記錄網頁 • 設備：Scintrex CG-6 Autograv™ 相對重力儀 • 資料來源：2026/12/02 實驗照片與紙本觀測紀錄表
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+    <div class="lightbox-inner">
+      <div class="lightbox-toolbar">
+        <strong id="lb-title">照片預覽</strong>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" onclick="rotateLightbox(-90)">↺ 左轉 90°</button>
+          <button type="button" class="lb-btn" onclick="rotateLightbox(90)">↻ 右轉 90°</button>
+          <button type="button" class="lb-btn" onclick="closeLightbox()">✕ 關閉</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lb-img" src="" alt="" />
+      </div>
+      <div id="lb-caption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <script>
+    // Verified Field Experiment Dataset from S__34414701.jpg & S__34414702.jpg
+    const stationsData = [
+      {
+        station: "0",
+        readings: [
+          { val: 2446.4696, time: "01:53:43" },
+          { val: 2446.4776, time: "01:54:13" },
+          { val: 2446.4840, time: "01:54:43" },
+          { val: 2446.4801, time: "01:55:13" },
+          { val: 2446.4737, time: "01:55:43" }
+        ]
+      },
+      {
+        station: "2",
+        readings: [
+          { val: 2446.4409, time: "01:59:59" },
+          { val: 2446.4446, time: "02:00:29" },
+          { val: 2446.4391, time: "02:00:59" },
+          { val: 2446.4394, time: "02:01:29" },
+          { val: 2446.4403, time: "02:01:59" }
+        ]
+      },
+      {
+        station: "4",
+        readings: [
+          { val: 2446.4371, time: "02:05:46" },
+          { val: 2446.4356, time: "02:06:16" },
+          { val: 2446.4429, time: "02:06:46" },
+          { val: 2446.4447, time: "02:07:16" },
+          { val: 2446.4402, time: "02:07:46" }
+        ]
+      },
+      {
+        station: "6m",
+        readings: [
+          { val: 2446.4274, time: "02:11:29" },
+          { val: 2446.4249, time: "02:11:59" },
+          { val: 2446.4263, time: "02:12:29" },
+          { val: 2446.4272, time: "02:12:59" },
+          { val: 2446.4325, time: "02:13:29" }
+        ]
+      },
+      {
+        station: "8",
+        readings: [
+          { val: 2446.4163, time: "02:18:23" },
+          { val: 2446.4266, time: "02:18:53" },
+          { val: 2446.4231, time: "02:19:23" },
+          { val: 2446.4249, time: "02:19:53" },
+          { val: 2446.4251, time: "02:20:23" }
+        ]
+      },
+      {
+        station: "10",
+        readings: [
+          { val: 2446.4132, time: "02:24:23" },
+          { val: 2446.4195, time: "02:24:53" },
+          { val: 2446.4161, time: "02:25:23" },
+          { val: 2446.4223, time: "02:25:53" },
+          { val: 2446.4115, time: "02:26:23" }
+        ]
+      },
+      {
+        station: "12",
+        readings: [
+          { val: 2446.4006, time: "02:31:20" },
+          { val: 2446.4077, time: "02:31:50" },
+          { val: 2446.4197, time: "02:32:20" },
+          { val: 2446.4101, time: "02:32:50" },
+          { val: 2446.4109, time: "02:33:20" }
+        ]
+      },
+      {
+        station: "14",
+        readings: [
+          { val: 2446.3934, time: "02:38:34" },
+          { val: 2446.3890, time: "02:39:04" },
+          { val: 2446.4087, time: "02:39:34" },
+          { val: 2446.3996, time: "02:40:04" },
+          { val: 2446.3913, time: "02:40:34" }
+        ]
+      },
+      {
+        station: "16",
+        readings: [
+          { val: 2446.3823, time: "02:44:42" },
+          { val: 2446.3723, time: "02:45:12" },
+          { val: 2446.3773, time: "02:45:42" },
+          { val: 2446.3746, time: "02:46:12" },
+          { val: 2446.3822, time: "02:46:42" }
+        ]
+      }
+    ];
+
+    // Compute stats
+    const baseMean = stationsData[0].readings.reduce((s, r) => s + r.val, 0) / 5;
+    stationsData.forEach((st) => {
+      const vals = st.readings.map((r) => r.val);
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length;
+      st.mean = mean;
+      st.sdMicroGal = Math.sqrt(variance) * 1000;
+      st.deltaMicroGal = (mean - baseMean) * 1000;
+    });
+
+    // Populate Data Table
+    const tbody = document.getElementById("data-table-body");
+    stationsData.forEach((st, idx) => {
+      const tr = document.createElement("tr");
+      tr.dataset.index = idx;
+      const cellsHtml = st.readings
+        .map(
+          (r) =>
+            `<td class="reading-cell">${r.val.toFixed(4)}<span class="reading-time">${r.time}</span></td>`
+        )
+        .join("");
+
+      const deltaSign = st.deltaMicroGal > 0 ? "+" : "";
+      tr.innerHTML = `
+        <td><span class="station-pill">${st.station}</span></td>
+        ${cellsHtml}
+        <td class="mono" style="font-weight:700; color:#fff;">${st.mean.toFixed(4)}</td>
+        <td class="mono" style="color:#7fc8f8;">±${st.sdMicroGal.toFixed(1)}</td>
+        <td class="mono" style="color:${idx === 0 ? "var(--contour-gold)" : "#f3efe6"};">${
+          idx === 0 ? "0.0 (基點)" : `${deltaSign}${st.deltaMicroGal.toFixed(1)}`
+        }</td>
+      `;
+      tr.addEventListener("click", () => selectStation(idx));
+      tbody.appendChild(tr);
+    });
+
+    // Render SVG Gravity Chart
+    function renderChart(activeIdx = 0) {
+      const svg = document.getElementById("gravity-chart");
+      const W = 700, H = 320;
+      const pad = { top: 28, right: 30, bottom: 48, left: 76 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const minVal = 2446.365;
+      const maxVal = 2446.490;
+      const xStep = plotW / (stationsData.length - 1);
+      const yPos = (v) => pad.top + ((maxVal - v) / (maxVal - minVal)) * plotH;
+
+      let out = `
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e0b46a" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="#1b6ec2" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+      `;
+
+      // Horizontal Grid Lines
+      const ticks = [2446.38, 2446.40, 2446.42, 2446.44, 2446.46, 2446.48];
+      ticks.forEach((t) => {
+        const y = yPos(t);
+        out += `
+          <line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="rgba(255,255,255,0.09)" stroke-dasharray="4 4" />
+          <text x="${pad.left - 10}" y="${y + 4}" text-anchor="end" fill="#8fa2b5" font-size="10.5" font-family="JetBrains Mono, monospace">${t.toFixed(2)}</text>
+        `;
+      });
+
+      // Mean Line & Area Path
+      const points = stationsData.map((st, i) => [pad.left + i * xStep, yPos(st.mean)]);
+      const linePath = points.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+      const areaPath = `${linePath} L${points[points.length - 1][0].toFixed(1)},${H - pad.bottom} L${points[0][0].toFixed(1)},${H - pad.bottom} Z`;
+
+      out += `<path d="${areaPath}" fill="url(#areaGrad)" />`;
+      out += `<path d="${linePath}" fill="none" stroke="#e0b46a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+
+      // Individual readings scatter + station nodes
+      stationsData.forEach((st, i) => {
+        const cx = pad.left + i * xStep;
+        const cy = yPos(st.mean);
+        const isAct = i === activeIdx;
+
+        // Vertical guide line if active
+        if (isAct) {
+          out += `<line x1="${cx}" y1="${pad.top}" x2="${cx}" y2="${H - pad.bottom}" stroke="rgba(127,200,248,0.45)" stroke-width="1.5" />`;
+        }
+
+        // 5 scatter dots
+        st.readings.forEach((r) => {
+          const ry = yPos(r.val);
+          out += `<circle cx="${cx}" cy="${ry}" r="3.2" fill="#7fc8f8" opacity="0.65" />`;
+        });
+
+        // Mean circle (clickable)
+        out += `
+          <g style="cursor:pointer" onclick="selectStation(${i})">
+            <circle cx="${cx}" cy="${cy}" r="${isAct ? 7.5 : 5.5}" fill="${isAct ? "#28cd41" : "#e0b46a"}" stroke="#061322" stroke-width="2" />
+            <text x="${cx}" y="${H - pad.bottom + 20}" text-anchor="middle" fill="${isAct ? "#28cd41" : "#c8d3de"}" font-size="11.5" font-weight="${isAct ? "700" : "500"}" font-family="JetBrains Mono, monospace">${st.station}</text>
+          </g>
+        `;
+      });
+
+      // Axis label
+      out += `<text x="${W / 2}" y="${H - 8}" text-anchor="middle" fill="#8fa2b5" font-size="11" font-family="Noto Sans TC, sans-serif">測點編號（沿測線 0 → 16）</text>`;
+
+      svg.innerHTML = out;
+    }
+
+    function selectStation(idx) {
+      renderChart(idx);
+      document.querySelectorAll("#data-table-body tr").forEach((tr, i) => {
+        tr.classList.toggle("active-row", i === idx);
+      });
+      const st = stationsData[idx];
+      const deltaSign = st.deltaMicroGal > 0 ? "+" : "";
+      document.getElementById("chart-tooltip").innerHTML = `
+        <span><strong>測點 ${st.station}</strong>（${st.readings[0].time} – ${st.readings[4].time}）｜5 筆平均：<strong class="mono" style="color:#fff;">${st.mean.toFixed(4)} mGal</strong>｜標準差 <span class="mono">±${st.sdMicroGal.toFixed(1)} μGal</span></span>
+        <span class="mono" style="color:#69e97c;">相對基點 0：${idx === 0 ? "0.0 μGal" : `${deltaSign}${st.deltaMicroGal.toFixed(1)} μGal`}</span>
+      `;
+    }
+
+    renderChart(0);
+    selectStation(0);
+
+    // Interactive Leveling Simulator Logic
+    const knobRight = document.getElementById("knob-right");
+    const knobLeft = document.getElementById("knob-left");
+    const valRight = document.getElementById("val-right");
+    const valLeft = document.getElementById("val-left");
+    const simX = document.getElementById("sim-x");
+    const simY = document.getElementById("sim-y");
+    const simDot = document.getElementById("sim-dot");
+    const ledLeft = document.getElementById("sim-led-left");
+    const ledRight = document.getElementById("sim-led-right");
+    const recBtn = document.getElementById("sim-record-btn");
+    const simMode = document.getElementById("sim-mode");
+    const simReading = document.getElementById("sim-reading");
+    const simNote = document.getElementById("sim-note");
+
+    let recordTimer = null;
+
+    function getLedClass(tilt) {
+      const a = Math.abs(tilt);
+      if (a <= 5) return "green";
+      if (a <= 35) return "orange";
+      return "red";
+    }
+
+    function updateSimulator() {
+      if (recordTimer) {
+        clearInterval(recordTimer);
+        recordTimer = null;
+      }
+      const rx = parseInt(knobRight.value, 10);
+      const ly = parseInt(knobLeft.value, 10);
+      valRight.textContent = (rx >= 0 ? "+" : "") + rx;
+      valLeft.textContent = (ly >= 0 ? "+" : "") + ly;
+      simX.textContent = (rx >= 0 ? "+" : "") + rx;
+      simY.textContent = (ly >= 0 ? "+" : "") + ly;
+
+      const clampX = Math.max(-32, Math.min(32, rx * 0.16));
+      const clampY = Math.max(-32, Math.min(32, ly * 0.16));
+      simDot.style.left = `calc(50% + ${clampX}px)`;
+      simDot.style.top = `calc(50% + ${clampY}px)`;
+
+      const rState = getLedClass(rx);
+      const lState = getLedClass(ly);
+      ledRight.className = `arc-led ${rState}`;
+      ledLeft.className = `arc-led ${lState}`;
+
+      const ready = rState === "green" && lState === "green";
+      recBtn.classList.toggle("ready", ready);
+      recBtn.textContent = ready ? "RECORD（可開始 5 連測）" : "RECORD（請先調平）";
+      simMode.textContent = ready ? "LEVEL OK • READY" : "IDLE / STANDBY";
+      simReading.textContent = ready ? "2446.4770 mGal (READY)" : "--STANDBY-- mGal";
+
+      if (ready) {
+        simNote.textContent = "雙側皆亮綠燈，完全校準成功！現在可以按下「RECORD」模擬 30 秒 × 5 次連續取樣。";
+      } else if (rState === "green" && lState !== "green") {
+        simNote.textContent = "右側旋鈕已達綠燈（如同實作照片 S__34414704），請繼續微調「② 左側旋鈕」使左燈也由紅/橘轉綠！";
+      } else if (rState === "orange" || lState === "orange") {
+        simNote.textContent = "指示燈已進入橘燈過渡區，正接近電子水平零點（±5 arcsec 內轉為綠燈）。";
+      } else {
+        simNote.textContent = "兩側或單側仍為紅燈警示：請優先轉動「① 右側腳架旋鈕」向 0 靠近，引導燈號紅 → 橘 → 綠。";
+      }
+
+      // Sync stage indicator cards
+      document.querySelectorAll(".led-stage").forEach((el) => el.classList.remove("active"));
+      if (ready) {
+        document.querySelector('.led-stage[data-preset="green"]').classList.add("active");
+      } else if (rState !== "red" || lState !== "red") {
+        document.querySelector('.led-stage[data-preset="orange"]').classList.add("active");
+      } else {
+        document.querySelector('.led-stage[data-preset="red"]').classList.add("active");
+      }
+    }
+
+    function setSimTilt(rx, ly) {
+      knobRight.value = rx;
+      knobLeft.value = ly;
+      updateSimulator();
+    }
+
+    knobRight.addEventListener("input", updateSimulator);
+    knobLeft.addEventListener("input", updateSimulator);
+
+    document.querySelectorAll(".led-stage").forEach((stage) => {
+      stage.addEventListener("click", () => {
+        const p = stage.dataset.preset;
+        if (p === "red") setSimTilt(150, -120);
+        if (p === "orange") setSimTilt(1, -12);
+        if (p === "green") setSimTilt(3, 0);
+      });
+    });
+
+    recBtn.addEventListener("click", () => {
+      if (!recBtn.classList.contains("ready")) {
+        simNote.textContent = "尚無法紀錄：必須先將兩隻腳旋鈕調整至雙側綠燈（X、Y 均在 ±5 內）才能開始量測！";
+        return;
+      }
+      if (recordTimer) return;
+      let cycle = 1;
+      const sampleVals = [2446.4696, 2446.4776, 2446.4840, 2446.4801, 2446.4737];
+      simMode.textContent = `RECORDING (${cycle}/5)`;
+      simReading.textContent = `#1: ${sampleVals[0].toFixed(4)} mGal`;
+      simNote.textContent = "模擬取樣中：儀器設定 Timer: 030 s，連續自動量測 5 次（模擬加速預覽中）...";
+
+      recordTimer = setInterval(() => {
+        cycle += 1;
+        if (cycle <= 5) {
+          simMode.textContent = `RECORDING (${cycle}/5)`;
+          simReading.textContent = `#${cycle}: ${sampleVals[cycle - 1].toFixed(4)} mGal`;
+        } else {
+          clearInterval(recordTimer);
+          recordTimer = null;
+          simMode.textContent = "COMPLETED (5/5)";
+          simReading.textContent = "AVG: 2446.4770 mGal";
+          simNote.textContent = "5 次（每次間隔 30 秒）自動紀錄完成！可依序移動至下一個測點並重新進行右側旋鈕校準。";
+        }
+      }, 850);
+    });
+
+    updateSimulator();
+
+    // Photo Gallery Data (All 7 workspace JPGs)
+    const photos = [
+      {
+        file: "S__34414705.jpg",
+        category: "leveling",
+        tag: "水平校準 • 紅燈",
+        title: "步驟一：初始紅燈未水平警示",
+        desc: "剛置於測點時兩側彎月形指示燈皆亮紅燈，表示儀器傾斜尚未校準。",
+        rotate: 0
+      },
+      {
+        file: "S__34414704.jpg",
+        category: "leveling",
+        tag: "水平校準 • 紅→橘→綠",
+        title: "步驟二：由右側腳架旋鈕開始調平",
+        desc: "實作時間 01:42:55，右手轉動右側旋鈕使右燈轉綠、左燈呈現橘燈過渡（傾斜 -12 / +1）。",
+        rotate: 0
+      },
+      {
+        file: "S__34414703.jpg",
+        category: "leveling",
+        tag: "水平校準 • 雙綠燈",
+        title: "步驟三：完全校準成功並開始 RECORDING",
+        desc: "01:44:47 兩側燈號皆呈綠色（傾斜 +0 / +3），儀器自動執行重力值連續量測（2446.3322 mGal）。",
+        rotate: 0
+      },
+      {
+        file: "S__34414702.jpg",
+        category: "data",
+        tag: "螢幕讀數 • 已轉正",
+        title: "CG-6 螢幕近拍：Timer 030 / N 0005",
+        desc: "顯示 02:38:34 至 02:40:34 間隔 30 秒之 5 筆測點 14 讀數（2446.3934–2446.3913 mGal）。",
+        rotate: -90
+      },
+      {
+        file: "S__34414701.jpg",
+        category: "data",
+        tag: "實驗紀錄表",
+        title: "紙本重力量測紀錄表（測點 0 – 16）",
+        desc: "完整手寫抄錄 9 個測點、每點連續 5 筆重力值與時間，表頭標註日期、地點與迴圈。",
+        rotate: 0
+      },
+      {
+        file: "S__34414707.jpg",
+        category: "field",
+        tag: "現場架設",
+        title: "CG-6 架設於戶外洗石子台階",
+        desc: "特製三腳架金屬底座直接落地穩定支撐，側邊可觀察雙軸電子傾斜感測器視窗。",
+        rotate: 0
+      },
+      {
+        file: "S__34414706.jpg",
+        category: "field",
+        tag: "戶外實作 • 現場插曲",
+        title: "重力探勘野外施測現場與組員",
+        desc: "於戶外鋪石平台進行測線分組量測。註：和其他同學等待測量期間不小心將場地的椅子坐斷的插曲。",
+        rotate: 0
+      }
+    ];
+
+    const galleryGrid = document.getElementById("gallery-grid");
+
+    function renderGallery(filter = "all") {
+      const list = filter === "all" ? photos : photos.filter((p) => p.category === filter);
+      galleryGrid.innerHTML = list
+        .map(
+          (p) => `
+          <article class="photo-card">
+            <div class="photo-media ${p.rotate === -90 ? "rotate-upright" : ""}"
+                 onclick="openLightbox('${p.file}', '${p.title.replace(/'/g, "\\'")}', '${p.desc.replace(/'/g, "\\'")}', ${p.rotate})">
+              <img src="${p.file}" alt="${p.title}" loading="lazy" />
+              <span class="photo-tag">${p.tag}</span>
+            </div>
+            <div class="photo-body">
+              <h4>${p.title}</h4>
+              <p>${p.desc}</p>
+              <div class="photo-filename">${p.file}</div>
+            </div>
+          </article>
+        `
+        )
+        .join("");
+    }
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderGallery(btn.dataset.filter);
+      });
+    });
+
+    renderGallery("all");
+
+    // Lightbox Controls
+    let currentLbRotation = 0;
+    const lightbox = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lb-img");
+    const lbTitle = document.getElementById("lb-title");
+    const lbCaption = document.getElementById("lb-caption");
+
+    function applyLightboxTransform() {
+      const isQuarterTurn = Math.abs(currentLbRotation % 180) === 90;
+      lbImg.style.maxWidth = isQuarterTurn ? "58vh" : "100%";
+      lbImg.style.maxHeight = isQuarterTurn ? "78vw" : "62vh";
+      lbImg.style.transform = `rotate(${currentLbRotation}deg)`;
+    }
+
+    function openLightbox(src, title, desc, initialRotate = 0) {
+      currentLbRotation = initialRotate;
+      lbImg.src = src;
+      lbImg.alt = title;
+      applyLightboxTransform();
+      lbTitle.textContent = title;
+      lbCaption.textContent = desc;
+      lightbox.classList.add("open");
+    }
+
+    function rotateLightbox(delta) {
+      currentLbRotation += delta;
+      applyLightboxTransform();
+    }
+
+    function closeLightbox() {
+      lightbox.classList.remove("open");
+    }
+
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && lightbox.classList.contains("open")) {
+        closeLightbox();
+      }
+    });
+  </script>
+</body>
+</html>
